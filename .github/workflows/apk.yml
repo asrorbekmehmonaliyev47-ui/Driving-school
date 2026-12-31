@@ -9,6 +9,12 @@ jobs:
         with: {node-version: 20}
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: 17}
+      - name: Fayllarni tayyorlash
+        run: |
+          mkdir -p www
+          if [ ! -f www/index.html ]; then cp index.html www/; fi
+          echo '{"name":"haydovchi-maktabi","version":"1.0.0","dependencies":{"@capacitor/android":"6.1.2","@capacitor/cli":"6.1.2","@capacitor/core":"6.1.2","three":"0.160.0"}}' > package.json
+          echo '{"appId":"uz.asrorbek.haydovchi","appName":"Haydovchi maktabi","webDir":"www"}' > capacitor.config.json
       - run: npm install
       - run: cp node_modules/three/build/three.module.js www/
       - run: npx cap add android
