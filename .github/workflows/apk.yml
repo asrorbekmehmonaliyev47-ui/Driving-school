@@ -12,7 +12,146 @@ jobs:
       - name: Fayllarni tayyorlash
         run: |
           mkdir -p www
-          if [ ! -f www/index.html ]; then cp index.html www/; fi
+          cat > www/index.html <<'OYIN_TUGADI'
+          <!doctype html><html lang="uz"><head><meta charset="utf-8">
+          <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+          <style>
+          *{box-sizing:border-box;margin:0;user-select:none;-webkit-user-select:none;touch-action:none}
+          body{overflow:hidden;font-family:system-ui,sans-serif;color:#fff;background:#14324a}
+          canvas{display:block}
+          #ui,#hud{position:fixed;inset:0}
+          #ui{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:linear-gradient(100deg,#0d2438f2 35%,#0d243866);padding:12px}
+          h1{font-size:clamp(26px,8vh,52px);font-weight:900;border-bottom:6px dashed #ffc928}
+          button{font:800 17px system-ui;border:0;border-radius:12px;padding:11px 24px;background:#ffc928;color:#14212b;box-shadow:0 4px #a87d00}
+          button:active{transform:translateY(3px);box-shadow:none}
+          button.alt{background:#19a7a0;color:#fff;box-shadow:0 4px #0c6561}
+          .grid{display:grid;grid-template-columns:repeat(10,1fr);gap:7px;width:min(94vw,700px)}
+          .grid button{padding:8px 0;font-size:15px}.grid small{display:block;font-size:9px;height:11px}
+          .grid button:disabled{opacity:.35}
+          small.sign{opacity:.75;position:absolute;bottom:8px}
+          #top{position:absolute;top:8px;left:50%;transform:translateX(-50%);background:#0d2438cc;padding:6px 16px;border-radius:10px;white-space:nowrap;font-weight:700;text-align:center}
+          #msg{color:#ffc928;min-height:20px}
+          .c{position:absolute;bottom:18px;width:76px;height:76px;border-radius:50%;padding:0;font-size:24px;opacity:.85}
+          .s{position:absolute;top:8px;padding:8px 12px}
+          .hide{display:none!important}
+          </style></head><body>
+          <div id="hud" class="hide"><div id="top"><div id="info"></div><div id="msg"></div></div>
+          <button class="s alt" id="pz" style="left:10px">II</button><button class="s alt" id="cam" style="right:10px">Kamera</button>
+          <button class="c" data-k="L" style="left:16px">◀</button><button class="c" data-k="R" style="left:108px">▶</button>
+          <button class="c alt" data-k="B" style="right:108px">Tormoz</button><button class="c" data-k="G" style="right:16px">Gaz</button>
+          <button class="c alt" id="gear" style="right:16px;bottom:106px">D</button></div>
+          <div id="ui"></div>
+          <script type="module">
+          import * as T from './three.module.js';
+          const $=s=>document.querySelector(s),ui=$('#ui');
+          let save={open:1,stars:{},sound:1,hq:1};
+          try{Object.assign(save,JSON.parse(localStorage.hm||'{}'))}catch(e){}
+          const store=()=>{try{localStorage.hm=JSON.stringify(save)}catch(e){}};
+          const R=new T.WebGLRenderer({antialias:true});document.body.prepend(R.domElement);
+          R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;R.toneMapping=T.ACESFilmicToneMapping;
+          const cam=new T.PerspectiveCamera(60,1,.1,400);
+          function size(){R.setPixelRatio(save.hq?Math.min(devicePixelRatio,2):1);R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+          onresize=size;size();
+          const M=(c,o={})=>new T.MeshStandardMaterial({color:c,roughness:.7,...o});
+          function mesh(g,m,x=0,y=0,z=0,p){const o=new T.Mesh(g,m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;p&&p.add(o);return o}
+          const box=(w,h,d,c,x,y,z,p)=>mesh(new T.BoxGeometry(w,h,d),c.isMaterial?c:M(c),x,y,z,p);
+          const cyl=(a,b,h,c,x,y,z,p,n=20)=>mesh(new T.CylinderGeometry(a,b,h,n),M(c),x,y,z,p);
+          function side(pts,w,mat,p){const s=new T.Shape();s.moveTo(...pts[0]);pts.slice(1).forEach(a=>a.length>2?s.quadraticCurveTo(...a):s.lineTo(...a));
+           const g=new T.ExtrudeGeometry(s,{depth:w,bevelEnabled:true,bevelSize:.08,bevelThickness:.1,bevelSegments:3});g.rotateY(-Math.PI/2);g.translate(w/2,0,0);return mesh(g,mat,0,0,0,p)}
+          function makeCar(color){const car=new T.Group(),paint=M(color,{metalness:.45,roughness:.3}),glass=M('#8fd8dc',{metalness:.6,roughness:.1}),wheels=[];
+           side([[-1.65,.45],[1.65,.45],[1.72,.7,1.6,.92],[.85,1.12],[-1.55,1.15],[-1.72,.9,-1.65,.45]],1.5,paint,car);
+           side([[-1.55,1.15],[.85,1.12],[.2,1.75],[-.2,1.92,-1.3,1.78]],1.36,glass,car);
+           box(1.5,.09,1.5,paint,0,1.86,-.6,car);
+           for(const x of[-.75,.75]){for(const z of[-1.35,-.5,.25])box(.07,.68,.09,paint,x,1.48,z,car);
+            box(.07,.07,1.35,'#222',x*.85,1.98,-.6,car);box(.12,.18,.26,paint,x*1.18,1.22,.7,car);
+            box(.42,.18,.08,M('#fff',{emissive:'#ffe9a8',emissiveIntensity:.6}),x*.68,.82,1.73,car);box(.2,.36,.08,M('#c22',{emissive:'#600'}),x*.9,.95,-1.73,car);
+            box(.1,.26,3.1,'#9aa0a3',x*1.1,.55,0,car);
+            for(const z of[-1.12,1.12]){const h=new T.Group(),w=new T.Group();h.position.set(x*1.12,.36,z);car.add(h);h.add(w);
+             cyl(.36,.36,.26,'#161616',0,0,0,w).rotation.z=Math.PI/2;cyl(.21,.21,.28,'#d8dde0',0,0,0,w,8).rotation.z=Math.PI/2;box(.3,.3,.07,'#777',0,0,0,w);wheels.push({h,w,front:z>0})}}
+           box(1.6,.3,.2,'#9aa0a3',0,.55,1.7,car);box(1.6,.3,.2,'#9aa0a3',0,.55,-1.7,car);box(.6,.17,.04,'#fff',0,.57,1.82,car);box(.6,.17,.04,'#fff',0,.57,-1.82,car);
+           car.userData.wheels=wheels;return car}
+          let scene,car,L,keys={},S,paused=1,view=0;
+          function build(n){L=n;let seed=n*977;const r=()=>(seed=(seed*16807)%2147483647)/2147483647;
+           scene=new T.Scene();const night=n%10==0,fog=n>40;const sky=night?'#101a33':fog?'#b9c4c8':'#8fd0ff';
+           scene.background=new T.Color(sky);scene.fog=new T.Fog(sky,fog?20:60,fog?90:220);
+           scene.add(new T.HemisphereLight('#dff1ff','#56663a',night?.6:1.5));
+           const sun=new T.DirectionalLight('#fff0d0',night?.5:2.2);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-25,right:25,top:25,bottom:-25});scene.add(sun,sun.target);
+           const W=Math.max(7,11-n*.08),count=4+Math.floor(n/5),pts=[new T.Vector2(0,0),new T.Vector2(0,18)];let h=0;
+           for(let i=0;i<count;i++){h=Math.max(-1,Math.min(1,h+(r()-.5)*Math.min(1.3,.4+n*.03)));const p=pts.at(-1);pts.push(new T.Vector2(p.x+Math.sin(h)*22,p.y+Math.cos(h)*22))}
+           const end=pts.at(-1);pts.push(new T.Vector2(end.x,end.y+20));
+           mesh(new T.PlaneGeometry(1200,1600),M('#6d9b45'),0,-.03,300,scene).rotation.x=-Math.PI/2;
+           const asphalt=M('#3d434a');
+           for(let i=0;i<pts.length-1;i++){const a=pts[i],d=pts[i+1].clone().sub(a),len=d.length(),g=new T.Group();g.position.set(a.x,0,a.y);g.rotation.y=Math.atan2(d.x,d.y);scene.add(g);
+            box(W,.04+i*.0005,len,asphalt,0,0,len/2,g);
+            for(let z=2;z<len;z+=5)box(.18,.02,2.4,'#fff',0,.04,z,g);
+            for(const s of[-1,1]){box(.25,.18,len-6,'#e8e4da',s*(W/2+.2),.05,len/2,g);
+             const x=s*(W/2+7+r()*3),z=r()*len;
+             if(r()<.55){const hh=3+r()*7;box(4,hh,5,['#e7c9a0','#d98c6a','#f1ead8','#7fb6c2'][r()*4|0],x,hh/2,z,g);for(let y=1.5;y<hh-.5;y+=1.8)box(4.05,.7,3.8,M('#355c7d',{emissive:night?'#ffd36a':'#000'}),x,y,z,g);
+              if(r()<.3)mesh(new T.SphereGeometry(1.8,20,10,0,7,0,1.6),M('#1ba3a8',{metalness:.3}),x,hh,z,g)}
+             else{cyl(.25,.35,2,'#7a5232',x,1,z,g);mesh(new T.IcosahedronGeometry(1.7,1),M('#3f7d32'),x,3,z,g)}}}
+            asphalt&&mesh(new T.CircleGeometry(W/2,24),asphalt,a.x,.015,a.y,scene).rotation.set(-Math.PI/2,0,0)}
+           const cones=[],lights=[],movers=[],gates=[];
+           for(let i=2;i<pts.length-1;i++){const p=pts[i],a=pts[i-1],mid=a.clone().lerp(p,.5),d=p.clone().sub(a).normalize(),nx=d.y,ny=-d.x,s=r()<.5?-1:1;
+            const ring=mesh(new T.TorusGeometry(1.6,.14,8,32),M('#ffc928',{emissive:'#a87d00'}),p.x,2,p.y,scene);ring.rotation.y=Math.atan2(d.x,d.y);ring.castShadow=false;gates.push(ring);
+            if(n>1)for(let k=0;k<1+(n>15);k++){const q=a.clone().lerp(p,.35+k*.35),off=(k?-s:s)*W*.25,c=new T.Group();c.position.set(q.x+nx*off,0,q.y+ny*off);cyl(.06,.32,.9,'#ff6a13',0,.45,0,c);cyl(.15,.2,.18,'#fff',0,.5,0,c);scene.add(c);cones.push(c)}
+            if(n>10&&i%3==2){const g=new T.Group();g.position.set(p.x+nx*(W/2+.6),0,p.y+ny*(W/2+.6));cyl(.12,.12,4,'#333',0,2,0,g);const lamp=mesh(new T.SphereGeometry(.45),new T.MeshBasicMaterial(),0,4.3,0,g);scene.add(g);lights.push({i,lamp,t:r()*9})}
+            if(n>30&&i%4==3){const m=makeCar('#c0392b');m.rotation.y=Math.atan2(nx,ny);scene.add(m);movers.push({m,mid,nx,ny,t:r()*6})}}
+           const P=new T.Group();P.position.set(end.x,0,end.y+14);scene.add(P);
+           box(3.6,.03,5.4,M('#19a7a0',{transparent:true,opacity:.55}),0,.07,0,P);for(const x of[-1.85,1.85])box(.15,.04,5.5,'#fff',x,.09,0,P);box(3.85,.04,.15,'#fff',0,.09,2.75,P);
+           car=makeCar('#cbb27e');scene.add(car);
+           S={x:0,z:2,h:0,v:0,gear:1,next:2,err:0,cd:0,t:30+count*9,park:0,pts,W,cones,lights,movers,gates,sun,P,steer:0,limit:n>20?40:0};
+           gates[0].material=M('#2ee66b',{emissive:'#127a35'});$('#gear').textContent='D';say(n>10?'Qizil chiroqda to‘xtang!':'Halqalardan o‘tib, oxirida joylashtiring')}
+          let msgT;const say=t=>{$('#msg').textContent=t;clearTimeout(msgT);msgT=setTimeout(()=>$('#msg').textContent='',2500)};
+          let ac,osc,vol;function audio(){if(!ac){ac=new AudioContext();osc=ac.createOscillator();vol=ac.createGain();osc.type='sawtooth';const f=ac.createBiquadFilter();f.frequency.value=300;osc.connect(f).connect(vol).connect(ac.destination);vol.gain.value=0;osc.start()}ac.resume()}
+          function fail(t){if(S.cd>0)return;S.cd=2;S.err++;say(t+' ('+S.err+'/3)');navigator.vibrate?.(150);if(S.err>=3)finish(0,'3 marta xato qildingiz')}
+          function finish(win,why){paused=1;if(win){const st=3-S.err;save.stars[L]=Math.max(st,save.stars[L]||0);save.open=Math.max(save.open,Math.min(50,L+1));store();
+            menu(L==50?'Tabriklaymiz, guvohnoma sizniki!':'Level bajarildi!','★'.repeat(st)+'☆'.repeat(3-st),[L<50&&['Keyingi level',()=>start(L+1)],['Qayta o‘ynash',()=>start(L)],['Bosh menyu',home]])}
+           else menu('Imtihondan o‘tmadingiz',why,[['Qayta urinish',()=>start(L)],['Levellar',levels],['Bosh menyu',home]])}
+          function menu(title,sub,btns){$('#hud').classList.add('hide');ui.classList.remove('hide');vol&&(vol.gain.value=0);
+           ui.innerHTML=`<h1>${title}</h1><p>${sub}</p>`;btns.filter(Boolean).forEach(([t,f],i)=>{const b=document.createElement('button');b.textContent=t;b.style.minWidth='230px';if(i)b.className='alt';b.onclick=f;ui.append(b)});
+           ui.insertAdjacentHTML('beforeend','<small class="sign">Created by Asrorbek. Powered by Asrorbek</small>')}
+          function home(){paused=1;if(!car)build(1);menu('Haydovchi maktabi','50 ta imtihon, bitta guvohnoma',[['O‘ynash',()=>start(save.open)],['Levellar',levels],['Sozlamalar',settings],['Qoidalar',()=>menu('Qoidalar','Halqalardan tartib bilan o‘ting. Konusga urilmang, yo‘ldan chiqmang.<br>11-leveldan svetofor, 21-dan tezlik 40 km/soat, 31-dan boshqa mashinalar.<br>Oxirida yashil-moviy joyda to‘xtab turing.',[['Orqaga',home]])]])}
+          function levels(){menu('Levellar','',[['Orqaga',home]]);const g=document.createElement('div');g.className='grid';
+           for(let i=1;i<=50;i++){const b=document.createElement('button');b.innerHTML=i+`<small>${'★'.repeat(save.stars[i]||0)}</small>`;b.disabled=i>save.open;b.onclick=()=>start(i);g.append(b)}ui.children[1].after(g)}
+          function settings(){menu('Sozlamalar','',[['Ovoz: '+(save.sound?'yoqilgan':'o‘chiq'),()=>{save.sound^=1;store();settings()}],['Grafika: '+(save.hq?'yuqori':'past'),()=>{save.hq^=1;store();size();settings()}],['Orqaga',home]])}
+          function start(n){audio();build(n);keys={};paused=0;ui.classList.add('hide');$('#hud').classList.remove('hide')}
+          document.querySelectorAll('[data-k]').forEach(b=>{const k=b.dataset.k;b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys[k]=1};b.onpointerup=b.onpointercancel=()=>keys[k]=0});
+          const km={ArrowLeft:'L',ArrowRight:'R',ArrowUp:'G',ArrowDown:'B'};onkeydown=e=>keys[km[e.key]]=1;onkeyup=e=>keys[km[e.key]]=0;
+          $('#gear').onclick=()=>{if(Math.abs(S.v)>.5)return say('Avval to‘xtang');S.gear*=-1;$('#gear').textContent=S.gear>0?'D':'R'};
+          $('#cam').onclick=()=>view=(view+1)%3;
+          $('#pz').onclick=()=>{paused=1;menu('Pauza','Level '+L,[['Davom etish',()=>{paused=0;ui.classList.add('hide');$('#hud').classList.remove('hide')}],['Qaytadan',()=>start(L)],['Bosh menyu',home]])};
+          function segDist(px,pz,a,b){const dx=b.x-a.x,dz=b.y-a.y,t=Math.max(0,Math.min(1,((px-a.x)*dx+(pz-a.y)*dz)/(dx*dx+dz*dz)));return Math.hypot(px-a.x-dx*t,pz-a.y-dz*t)}
+          function step(dt){S.cd-=dt;S.t-=dt;
+           S.v+=(keys.G?7*S.gear:0)*dt;S.v*=1-.35*dt;
+           if(keys.B)S.v-=Math.sign(S.v)*Math.min(Math.abs(S.v),16*dt);
+           S.v=Math.max(-5,Math.min(17,S.v));
+           S.steer+=(((keys.L?1:0)-(keys.R?1:0))*.55-S.steer)*Math.min(1,dt*5);
+           S.h+=S.v/2.3*Math.tan(S.steer)*dt*.75;S.x+=Math.sin(S.h)*S.v*dt;S.z+=Math.cos(S.h)*S.v*dt;
+           const kmh=Math.abs(S.v)*3.6|0,near=(x,z,d)=>[-1,1].some(k=>Math.hypot(S.x+Math.sin(S.h)*k-x,S.z+Math.cos(S.h)*k-z)<d);
+           if(S.limit&&kmh>S.limit+3)fail('Tezlik oshdi!');
+           if(Math.min(...S.pts.slice(1).map((b,i)=>segDist(S.x,S.z,S.pts[i],b)))>S.W/2)fail('Yo‘ldan chiqdingiz!');
+           for(const c of S.cones)if(!c.userData.hit&&near(c.position.x,c.position.z,1.1)){c.userData.hit=1;c.rotation.z=1.5;S.cd=0;fail('Konusga urildingiz!')}
+           for(const m of S.movers){m.t+=dt;const o=Math.sin(m.t*.7)*S.W*.7;m.m.position.set(m.mid.x+m.nx*o,0,m.mid.y+m.ny*o);
+            if(near(m.m.position.x,m.m.position.z,2)){S.v*=-.4;fail('Mashinaga urildingiz!')}}
+           for(const l of S.lights){l.t+=dt;l.red=l.t%9<4;l.lamp.material.color.set(l.red?'#ff2b2b':'#2ee66b')}
+           const p=S.pts[S.next];
+           if(S.next<S.pts.length-1&&Math.hypot(S.x-p.x,S.z-p.y)<S.W/2+1){if(S.lights.some(l=>l.i==S.next&&l.red)){S.cd=0;fail('Qizil chiroq!')}
+            S.gates[S.next-2].visible=false;S.next++;const g=S.gates[S.next-2];g&&(g.material=M('#2ee66b',{emissive:'#127a35'}))}
+           const q=S.P.position,parked=S.next==S.pts.length-1&&Math.abs(S.x-q.x)<.9&&Math.abs(S.z-q.z)<1.4&&Math.abs(Math.cos(S.h))>.94&&kmh<2;
+           S.park=parked?S.park+dt:0;
+           if(S.park>1.2)finish(1);else if(S.t<=0)finish(0,'Vaqt tugadi');
+           osc.frequency.value=45+kmh*2.2;vol.gain.value=save.sound&&!paused?.06:0;
+           $('#info').textContent=`Level ${L}  |  ${kmh} km/soat${S.limit?' (max 40)':''}  |  ${Math.ceil(S.t)} s  |  Xato ${S.err}/3`}
+          let last=0;R.setAnimationLoop(now=>{const dt=Math.min(.05,(now-last)/1000);last=now;if(!paused)step(dt);
+           car.position.set(S.x,0,S.z);car.rotation.y=S.h;
+           for(const w of car.userData.wheels){w.w.rotation.x+=S.v*dt/.36;if(w.front)w.h.rotation.y=S.steer}
+           const f=new T.Vector3(Math.sin(S.h),0,Math.cos(S.h)),c=car.position;
+           if(paused&&S.t>0&&S.z==2){const a=now/5000;cam.position.set(Math.sin(a)*7,2.8,2+Math.cos(a)*7);cam.lookAt(0,1,2)}
+           else{const [back,up,ahead]=[[8,4,4],[.1,22,1],[-.3,1.65,10]][view];cam.position.lerp(c.clone().addScaledVector(f,-back).setY(up),view==2?1:.12);cam.lookAt(c.clone().addScaledVector(f,ahead).setY(1))}
+           S.sun.position.set(S.x+15,30,S.z-10);S.sun.target.position.copy(c);R.render(scene,cam)});
+          home();
+          </script></body></html>
+          OYIN_TUGADI
           echo '{"name":"haydovchi-maktabi","version":"1.0.0","dependencies":{"@capacitor/android":"6.1.2","@capacitor/cli":"6.1.2","@capacitor/core":"6.1.2","three":"0.160.0"}}' > package.json
           echo '{"appId":"uz.asrorbek.haydovchi","appName":"Haydovchi maktabi","webDir":"www"}' > capacitor.config.json
       - run: npm install
